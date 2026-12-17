@@ -1,86 +1,45 @@
 <idea-plugin>
     <id>ro.gs1.idea.maven-resource-overlay</id>
     <name>Maven Resource Overlay</name>
-    <version>1.2.2</version>
+    <version>2.0.0</version>
     <vendor email="cristinel.grigoras@gs1s.ro" url="https://github.com/cristinel-grigoras">Cristinel Grigoras</vendor>
 
     <description><![CDATA[
-        <h2>Maven Resource Overlay</h2>
         <p>
-            Automatically applies Maven resource filtering and <code>&lt;webResources&gt;</code> overlays
-            from active profiles when IntelliJ builds exploded WAR or JAR artifacts.
+            Completes IntelliJ IDEA's own support for <code>maven-war-plugin</code> when you build
+            exploded WAR artifacts. IDEA already filters most resources; this plugin corrects the files it
+            leaves with unresolved <code>${...}</code> placeholders.
         </p>
+        <h3>What it adds</h3>
+        <ul>
+            <li>With <code>&lt;filteringDeploymentDescriptors&gt;</code>: filters server descriptors such as
+                <code>jboss-web.xml</code>, <code>jboss-deployment-structure.xml</code>, <code>weblogic.xml</code> and
+                <code>META-INF/context.xml</code>, not only <code>web.xml</code></li>
+            <li>Filters any other file of the webapp folder that you list in a filtered
+                <code>&lt;webResources&gt;</code> entry, also together with descriptor filtering</li>
+            <li>Supports several <code>&lt;webResources&gt;</code> entries for the same folder</li>
+            <li>Works for exploded WAR artifacts you created yourself, and for WARs unpacked inside an exploded EAR</li>
+        </ul>
         <p>
-            Partial fix for the long-standing IntelliJ limitation
-            (<a href="https://youtrack.jetbrains.com/issue/IDEA-25934">IDEA-25934</a>)
-            where the artifact builder ignores <code>maven-war-plugin</code> configuration
-            from Maven profiles.
+            It uses IDEA's Maven model, so parent POMs, profiles, <code>&lt;pluginManagement&gt;</code> and
+            filter files work as they do in IDEA. Reload the Maven project after changing profiles.
+            Packed archives (<code>.war</code>, <code>.ear</code>, <code>.jar</code>) are not changed.
         </p>
-
-        <h3>What it does</h3>
-        <ul>
-            <li>Copies profile-specific <code>&lt;webResources&gt;</code> into the artifact output,
-                overlaying files per the active Maven profile</li>
-            <li>Applies <code>${...}</code> property substitution in resources
-                configured with <code>&lt;filtering&gt;true&lt;/filtering&gt;</code></li>
-            <li>Loads properties from external filter files (<code>&lt;build&gt;&lt;filters&gt;</code>)
-                at both project and profile level, with correct Maven priority order</li>
-            <li>Filters deployment descriptors when
-                <code>&lt;filteringDeploymentDescriptors&gt;</code> is enabled</li>
-            <li>Respects <code>&lt;nonFilteredFileExtensions&gt;</code> for binary files</li>
-            <li>Respects <code>&lt;includes&gt;</code> and <code>&lt;excludes&gt;</code> patterns</li>
-            <li>Caches results — skips reprocessing when nothing changed</li>
-            <li>Shows processing details in the Build tool window</li>
-        </ul>
-
-        <h3>Supported project types</h3>
-        <ul>
-            <li><b>WAR</b> — exploded WAR artifacts with <code>&lt;webResources&gt;</code> and resource filtering</li>
-            <li><b>JAR</b> — JAR artifacts with <code>&lt;resources&gt;&lt;filtering&gt;true&lt;/filtering&gt;</code></li>
-        </ul>
-
-        <h3>How it works</h3>
-        <ol>
-            <li>Activate a Maven profile in the Maven tool window</li>
-            <li>Build your exploded artifact (Build → Build Artifacts)</li>
-            <li>The plugin automatically post-processes the artifact output</li>
-            <li>Check the Build tool window for details</li>
-        </ol>
-
-        <h3>Built-in properties</h3>
-        <p>The following Maven-standard properties are available for <code>${...}</code> substitution
-           in both file contents and path configurations
-           (<code>&lt;directory&gt;</code>, <code>&lt;include&gt;</code>, <code>&lt;exclude&gt;</code>,
-            <code>&lt;targetPath&gt;</code>, <code>&lt;filter&gt;</code>):</p>
-        <ul>
-            <li><b>Project:</b> <code>project.groupId</code>, <code>project.artifactId</code>,
-                <code>project.version</code>, <code>project.name</code>, <code>project.packaging</code>,
-                <code>project.basedir</code></li>
-            <li><b>Build dirs:</b> <code>project.build.directory</code>,
-                <code>project.build.sourceDirectory</code>, <code>project.build.outputDirectory</code>,
-                <code>project.build.testSourceDirectory</code>, <code>project.build.testOutputDirectory</code>,
-                <code>project.build.finalName</code></li>
-            <li><b>Aliases:</b> <code>basedir</code>, <code>groupId</code>, <code>artifactId</code>,
-                <code>version</code>, <code>pom.groupId</code>, <code>pom.artifactId</code>,
-                <code>pom.version</code>, <code>pom.basedir</code></li>
-            <li><b>System:</b> <code>user.dir</code>, <code>user.home</code>, <code>user.name</code>,
-                <code>java.home</code>, <code>java.version</code>, <code>os.name</code>,
-                <code>os.arch</code>, <code>file.separator</code>, <code>path.separator</code>,
-                <code>line.separator</code></li>
-        </ul>
-
-        <h3>Limitations</h3>
-        <ul>
-            <li>Environment variables (<code>${env.VAR}</code>) and
-                <code>settings.xml</code> properties are not supported.</li>
-            <li>Only <code>${property}</code> syntax is supported.
-                The <code>@property@</code> delimiter style (Spring Boot) is not supported.</li>
-            <li>Multi-module projects: each module must be built as a separate artifact.
-                Parent property inheritance works only when both POMs are in the project.</li>
-        </ul>
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>2.0.0</h3>
+        <ul>
+            <li>Rewritten on top of IDEA's Maven model. The plugin now only corrects what IDEA leaves unfiltered</li>
+            <li>Fixed: correct files in <code>WEB-INF/classes</code> were overwritten with unresolved placeholders
+                in projects with a parent POM</li>
+            <li>Fixed: values of the previous profile could stay in deployment descriptors</li>
+            <li>New: more server descriptors, custom <code>&lt;warSourceDirectory&gt;</code>, <code>&lt;targetPath&gt;</code>,
+                <code>@property@</code>, <code>${env.*}</code>, <code>&lt;escapeString&gt;</code>, WARs unpacked in exploded EARs</li>
+            <li>Runs in the background as part of the build, only for the artifacts being built</li>
+            <li>Removed: JAR processing and the separate Build window entry. IDEA filters JAR resources itself</li>
+        </ul>
+
         <h3>1.2.2</h3>
         <ul>
             <li>Build log now only shows files that were actually changed</li>
@@ -122,7 +81,6 @@
     <depends>org.jetbrains.idea.maven</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <notificationGroup id="Maven Resource Overlay" displayType="BALLOON"/>
-        <postStartupActivity implementation="ro.gs1s.mvnresfilter.MavenResourceOverlayStartupActivity"/>
+        <compiler.task execute="AFTER" implementation="ro.gs1s.mvnresfilter.MavenOverlayCompileTask"/>
     </extensions>
 </idea-plugin>

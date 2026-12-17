@@ -1,52 +1,64 @@
 # Maven Resource Overlay
 
-IntelliJ IDEA plugin that automatically applies Maven resource filtering and `<webResources>` overlays from active profiles when building exploded WAR or JAR artifacts.
+IntelliJ IDEA plugin that completes IDEA's own support for `maven-war-plugin` when building exploded WAR artifacts.
 
-Partial fix for the long-standing IntelliJ limitation [IDEA-25934](https://youtrack.jetbrains.com/issue/IDEA-25934) where the artifact builder ignores `maven-war-plugin` configuration from Maven profiles.
+IDEA already filters `<resources>`, `<webResources>` and `web.xml` for artifacts imported from Maven. This plugin runs after IDEA's build and corrects only the files that still have unresolved `${...}` placeholders.
 
-## Features
+## What it adds
 
-- Copies profile-specific `<webResources>` into the artifact output, overlaying files per the active Maven profile
-- Applies `${...}` property substitution in resources configured with `<filtering>true</filtering>`
-- Loads properties from external filter files (`<build><filters>`) at both project and profile level, with correct Maven priority order
-- Filters deployment descriptors when `<filteringDeploymentDescriptors>` is enabled
-- Respects `<nonFilteredFileExtensions>` for binary files
-- Respects `<includes>` and `<excludes>` patterns
-- Property substitution in resource paths (`<directory>`, `<include>`, `<exclude>`, `<targetPath>`, `<filter>`)
-- 30+ built-in Maven properties (`project.groupId`, `project.build.directory`, `basedir`, system properties, etc.)
-- Caches results with content hashing — skips reprocessing when nothing changed
-- Shows processing details in the Build tool window
+| Case | IDEA alone | With the plugin |
+|---|---|---|
+| `jboss-web.xml` and other server descriptors with `<filteringDeploymentDescriptors>` | not filtered | filtered |
+| Filtered `<webResources>` entry on `src/main/webapp`, together with `<filteringDeploymentDescriptors>` | not filtered | filtered |
+| Several `<webResources>` entries for the same folder | only one is used | all are used |
+| Exploded WAR artifact you created yourself | not filtered | filtered |
+| Server descriptors in a WAR unpacked inside an exploded EAR | not filtered | filtered |
 
-## Supported Project Types
+Everything else is left exactly as IDEA built it.
 
-- **WAR** — exploded WAR artifacts with `<webResources>` and resource filtering
-- **JAR** — JAR artifacts with `<resources><filtering>true</filtering>`
+## Filtering more files
+
+Descriptor filtering covers a fixed list (see `DESCRIPTORS` in `WarPlan.kt`). Other XML files are not touched, because `${...}` in them may be meant for the application at runtime, for example in Spring.
+
+To filter any other file, use the standard Maven configuration. It also works with `mvn package`:
+
+```xml
+<webResources>
+    <resource>
+        <directory>src/main/webapp</directory>
+        <filtering>true</filtering>
+        <includes>
+            <include>js/config.js</include>
+        </includes>
+    </resource>
+</webResources>
+```
+
+Note: command-line Maven itself filters only `web.xml` through `<filteringDeploymentDescriptors>`. If `mvn package` must filter `jboss-web.xml` too, list it in `<includes>` as above.
 
 ## Usage
 
-1. Activate a Maven profile in the Maven tool window
-2. Build your exploded artifact (Build → Build Artifacts)
-3. The plugin automatically post-processes the artifact output
-4. Check the Build tool window for details
+1. Tick the profile in the Maven tool window and reload the Maven project
+2. Build the exploded artifact (Build → Build Artifacts)
 
-## Requirements
-
-- IntelliJ IDEA Ultimate 2025.2+
-- Maven project with `maven-war-plugin` or resource filtering configuration
+The build output shows how many files the plugin updated.
 
 ## Limitations
 
-- Environment variables (`${env.VAR}`) and `settings.xml` properties are not supported
-- Only `${property}` syntax is supported. The `@property@` delimiter style (Spring Boot) is not supported
-- Multi-module projects: each module must be built as a separate artifact. Parent property inheritance works only when both POMs are in the project
+- Packed archives (`.war`, `.ear`, `.jar`) are not changed
+- Only the default delimiters `${...}` and `@...@` are supported
+- Builds delegated to Maven are not touched; Maven does the work there
 
-## Building from Source
+## Requirements
+
+IntelliJ IDEA Ultimate 2025.2+
+
+## Building from source
 
 ```bash
-./gradlew build          # Full build (compile + test + verify)
-./gradlew test           # Run tests
-./gradlew runIde         # Launch IntelliJ sandbox with plugin installed
-./gradlew buildPlugin    # Build distributable plugin ZIP
+./gradlew build          # compile, unit tests, real IDEA build tests
+./gradlew runIde         # sandbox IDE with the plugin
+./gradlew buildPlugin    # plugin ZIP
 ```
 
 ## License
